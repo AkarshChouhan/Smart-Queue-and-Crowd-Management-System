@@ -69,21 +69,45 @@ def login_as(client, email: str, password: str):
 
 def test_demo_accounts_login_and_role_redirects(client):
     expected_redirects = {
-        "visitor@medicaps.edu": ("Visitor@123", "/visitor/dashboard"),
-        "staff@medicaps.edu": ("Staff@123", "/staff/dashboard"),
-        "admin@medicaps.edu": ("Admin@123", "/admin/dashboard"),
+        "akarsh.admin@example.com": ("Admin@123", "/admin/dashboard", b"AKARSH CHOUHAN"),
+        "akshat.staff@example.com": ("Staff@123", "/staff/dashboard", b"AKSHAT LODHI"),
+        "nyx.staff@example.com": ("Staff@123", "/staff/dashboard", b"NYX"),
+        "akshat.visitor@example.com": ("Visitor@123", "/visitor/dashboard", b"AKSHAT CARPENTER"),
+        "yash.visitor@example.com": ("Visitor@123", "/visitor/dashboard", b"YASH"),
     }
-    for email, (password, expected_path) in expected_redirects.items():
+    for email, (password, expected_path, expected_name) in expected_redirects.items():
         resp = login_as(client, email, password)
         assert resp.status_code == 302
         assert resp.headers["Location"].endswith(expected_path)
         dash = client.get(expected_path)
         assert dash.status_code == 200
+        assert expected_name in dash.data
         # Logout via CSRF-protected POST
         csrf = extract_csrf(dash.data)
         out = client.post("/logout", data={"csrf_token": csrf}, follow_redirects=False)
         assert out.status_code == 302
         assert out.headers["Location"].endswith("/login")
+
+
+def test_seed_is_idempotent_and_preserves_user_ids(app_instance):
+    db_path = app_instance.config["DATABASE_PATH"]
+    conn = get_connection(db_path)
+    try:
+        before = conn.execute("SELECT id, full_name, email, role FROM users ORDER BY id").fetchall()
+    finally:
+        conn.close()
+
+    # Running seed_database again without reset must not duplicate or change existing IDs
+    ran = seed_database(db_path=db_path, reset=False)
+    assert ran is False
+
+    conn = get_connection(db_path)
+    try:
+        after = conn.execute("SELECT id, full_name, email, role FROM users ORDER BY id").fetchall()
+        assert [dict(r) for r in before] == [dict(r) for r in after]
+        assert len(after) == 5
+    finally:
+        conn.close()
 
 
 def test_visitor_registration_and_invalid_login(client):
@@ -94,7 +118,7 @@ def test_visitor_registration_and_invalid_login(client):
         data={
             "csrf_token": csrf,
             "full_name": "Karan Mehta",
-            "email": "karan@medicaps.edu",
+            "email": "karan@example.com",
             "password": "Password123",
             "confirm_password": "Password123",
         },
@@ -106,7 +130,7 @@ def test_visitor_registration_and_invalid_login(client):
     # Log out and verify wrong password fails gracefully
     csrf_dash = extract_csrf(resp.data)
     client.post("/logout", data={"csrf_token": csrf_dash})
-    bad_resp = login_as(client, "karan@medicaps.edu", "WrongPass999")
+    bad_resp = login_as(client, "karan@example.com", "WrongPass999")
     assert bad_resp.status_code == 200
     assert b"Invalid email or password" in bad_resp.data
 
@@ -118,7 +142,7 @@ def test_role_based_access_protection(client):
     assert client.get("/admin/dashboard").status_code == 302
 
     # Visitor blocked from Staff and Admin dashboards
-    login_as(client, "visitor@medicaps.edu", "Visitor@123")
+    login_as(client, "akshat.visitor@example.com", "Visitor@123")
     assert client.get("/staff/dashboard").status_code == 403
     assert client.get("/admin/dashboard").status_code == 403
     assert client.get("/api/admin/status").status_code == 403
@@ -126,7 +150,7 @@ def test_role_based_access_protection(client):
     # Staff blocked from Admin dashboard
     dash = client.get("/visitor/dashboard")
     client.post("/logout", data={"csrf_token": extract_csrf(dash.data)})
-    login_as(client, "staff@medicaps.edu", "Staff@123")
+    login_as(client, "akshat.staff@example.com", "Staff@123")
     assert client.get("/admin/dashboard").status_code == 403
     assert client.get("/visitor/dashboard").status_code == 403
 
@@ -136,7 +160,7 @@ def test_role_based_access_protection(client):
 # ---------------------------------------------------------------------------
 
 def test_token_generation_duplicate_prevention_and_paused_rejection(client, app_instance):
-    login_as(client, "visitor@medicaps.edu", "Visitor@123")
+    login_as(client, "akshat.visitor@example.com", "Visitor@123")
     dash = client.get("/visitor/dashboard")
     csrf = extract_csrf(dash.data)
 
@@ -180,8 +204,8 @@ def test_token_generation_duplicate_prevention_and_paused_rejection(client, app_
 def test_call_next_and_prevent_two_counters_claiming_same_token(app_instance):
     conn = get_connection(app_instance.config["DATABASE_PATH"])
     try:
-        staff1 = dict(conn.execute("SELECT * FROM users WHERE email = 'staff@medicaps.edu'").fetchone())
-        staff2 = dict(conn.execute("SELECT * FROM users WHERE email = 'staff2@medicaps.edu'").fetchone())
+        staff1 = dict(conn.execute("SELECT * FROM users WHERE email = 'akshat.staff@example.com'").fetchone())
+        staff2 = dict(conn.execute("SELECT * FROM users WHERE email = 'nyx.staff@example.com'").fetchone())
         adm = conn.execute("SELECT id FROM services WHERE code = 'ADM'").fetchone()
         c1 = conn.execute("SELECT * FROM counters WHERE name LIKE 'Counter 1%'").fetchone()
         c2 = conn.execute("SELECT * FROM counters WHERE name LIKE 'Counter 2%'").fetchone()
@@ -215,7 +239,7 @@ def test_call_next_and_prevent_two_counters_claiming_same_token(app_instance):
 
 
 def test_skip_recall_and_pause_resume_queue(client, app_instance):
-    login_as(client, "staff@medicaps.edu", "Staff@123")
+    login_as(client, "akshat.staff@example.com", "Staff@123")
     dash = client.get("/staff/dashboard")
     csrf = extract_csrf(dash.data)
 
@@ -265,7 +289,7 @@ def test_skip_recall_and_pause_resume_queue(client, app_instance):
 def test_notification_failure_does_not_corrupt_queue(app_instance):
     conn = get_connection(app_instance.config["DATABASE_PATH"])
     try:
-        visitor = conn.execute("SELECT id FROM users WHERE email = 'visitor@medicaps.edu'").fetchone()
+        visitor = conn.execute("SELECT id FROM users WHERE email = 'akshat.visitor@example.com'").fetchone()
         doc_svc = conn.execute("SELECT id FROM services WHERE code = 'DOC'").fetchone()
         tok = generate_token(conn, visitor["id"], doc_svc["id"], simulate_notification_failure=True)
         assert tok["token_number"] == "DOC-002"
@@ -281,7 +305,7 @@ def test_notification_failure_does_not_corrupt_queue(app_instance):
 def test_crowd_level_calculation_thresholds_and_reports(app_instance, client):
     conn = get_connection(app_instance.config["DATABASE_PATH"])
     try:
-        admin = conn.execute("SELECT id FROM users WHERE email = 'admin@medicaps.edu'").fetchone()
+        admin = conn.execute("SELECT id FROM users WHERE email = 'akarsh.admin@example.com'").fetchone()
         settings = update_crowd_thresholds(conn, admin["id"], low_max=3, moderate_max=8, high_max=15)
         assert compute_crowd_level(2, settings) == "Low"
         assert compute_crowd_level(6, settings) == "Moderate"
@@ -299,7 +323,7 @@ def test_crowd_level_calculation_thresholds_and_reports(app_instance, client):
         conn.close()
 
     # Test Admin report page and CSV export
-    login_as(client, "admin@medicaps.edu", "Admin@123")
+    login_as(client, "akarsh.admin@example.com", "Admin@123")
     rep = client.get("/admin/reports")
     assert rep.status_code == 200
     assert b"Service-Wise Queue Performance" in rep.data
@@ -323,7 +347,7 @@ def test_full_end_to_end_workflow_visitor_staff_admin(client, app_instance):
         conn.close()
 
     # Step 1: Visitor generates DOC-002 token
-    login_as(client, "visitor@medicaps.edu", "Visitor@123")
+    login_as(client, "akshat.visitor@example.com", "Visitor@123")
     v_dash = client.get("/visitor/dashboard")
     v_csrf = extract_csrf(v_dash.data)
     gen_resp = client.post(
@@ -335,7 +359,7 @@ def test_full_end_to_end_workflow_visitor_staff_admin(client, app_instance):
     client.post("/logout", data={"csrf_token": extract_csrf(gen_resp.data)})
 
     # Step 2: Staff 2 calls DOC-002 at Counter 4 and completes it
-    login_as(client, "staff2@medicaps.edu", "Staff@123")
+    login_as(client, "nyx.staff@example.com", "Staff@123")
     s_dash = client.get("/staff/dashboard")
     s_csrf = extract_csrf(s_dash.data)
     call_resp = client.post(
@@ -360,14 +384,14 @@ def test_full_end_to_end_workflow_visitor_staff_admin(client, app_instance):
     client.post("/logout", data={"csrf_token": extract_csrf(comp_resp.data)})
 
     # Step 3: Visitor logs back in and sees DOC-002 Completed in history
-    login_as(client, "visitor@medicaps.edu", "Visitor@123")
+    login_as(client, "akshat.visitor@example.com", "Visitor@123")
     v_after = client.get("/visitor/dashboard")
     assert b"DOC-002" in v_after.data
     assert b"Completed" in v_after.data
     client.post("/logout", data={"csrf_token": extract_csrf(v_after.data)})
 
     # Step 4: Admin logs in and sees updated Completed count & audit logs
-    login_as(client, "admin@medicaps.edu", "Admin@123")
+    login_as(client, "akarsh.admin@example.com", "Admin@123")
     a_dash = client.get("/admin/dashboard")
     assert a_dash.status_code == 200
     assert b"DOC-002" in a_dash.data

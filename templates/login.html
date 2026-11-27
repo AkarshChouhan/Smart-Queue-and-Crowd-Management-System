@@ -13,7 +13,7 @@
           <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
           <div class="mb-3">
             <label for="loginEmail" class="form-label fw-semibold">Email Address</label>
-            <input type="email" class="form-control" id="loginEmail" name="email" placeholder="name@medicaps.edu" required autocomplete="email">
+            <input type="email" class="form-control" id="loginEmail" name="email" placeholder="name@example.com" required autocomplete="email">
           </div>
           <div class="mb-3">
             <label for="loginPassword" class="form-label fw-semibold">Password</label>
@@ -39,7 +39,7 @@
           {% for cred in demo_accounts %}
             <div class="demo-cred-box d-flex justify-content-between align-items-center gap-2">
               <div class="small">
-                <div class="fw-bold text-uppercase text-primary">{{ cred.role }} ({{ cred.full_name }})</div>
+                <div class="fw-bold text-uppercase text-primary">{{ cred.label|default(cred.role) }} ({{ cred.full_name }})</div>
                 <div>Email: <code>{{ cred.email }}</code></div>
                 <div>Password: <code>{{ cred.password }}</code></div>
               </div>

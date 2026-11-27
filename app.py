@@ -218,9 +218,7 @@ def create_app(test_config: dict | object | None = None) -> Flask:
         if user:
             return redirect(url_for(ROLE_DASHBOARDS[user["role"]]))
 
-        demo_display = [
-            cred for cred in DEMO_CREDENTIALS if cred["email"] in ("visitor@medicaps.edu", "staff@medicaps.edu", "admin@medicaps.edu")
-        ]
+        demo_display = DEMO_CREDENTIALS
 
         if request.method == "POST":
             email = request.form.get("email", "")

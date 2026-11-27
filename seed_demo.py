@@ -12,34 +12,39 @@ from database import get_connection, init_db, write_transaction
 # Documented local demonstration credentials (not real user data)
 DEMO_CREDENTIALS = [
     {
-        "full_name": "Aarav Sharma",
-        "email": "visitor@medicaps.edu",
-        "password": "Visitor@123",
-        "role": "visitor",
-    },
-    {
-        "full_name": "Neha Kapoor",
-        "email": "visitor2@medicaps.edu",
-        "password": "Visitor@123",
-        "role": "visitor",
-    },
-    {
-        "full_name": "Priya Verma",
-        "email": "staff@medicaps.edu",
-        "password": "Staff@123",
-        "role": "staff",
-    },
-    {
-        "full_name": "Rohan Patel",
-        "email": "staff2@medicaps.edu",
-        "password": "Staff@123",
-        "role": "staff",
-    },
-    {
-        "full_name": "Dr. Meera Joshi",
-        "email": "admin@medicaps.edu",
+        "full_name": "AKARSH CHOUHAN",
+        "email": "akarsh.admin@example.com",
         "password": "Admin@123",
         "role": "admin",
+        "label": "Admin",
+    },
+    {
+        "full_name": "AKSHAT LODHI",
+        "email": "akshat.staff@example.com",
+        "password": "Staff@123",
+        "role": "staff",
+        "label": "Staff 1",
+    },
+    {
+        "full_name": "NYX",
+        "email": "nyx.staff@example.com",
+        "password": "Staff@123",
+        "role": "staff",
+        "label": "Staff 2",
+    },
+    {
+        "full_name": "AKSHAT CARPENTER",
+        "email": "akshat.visitor@example.com",
+        "password": "Visitor@123",
+        "role": "visitor",
+        "label": "Visitor 1",
+    },
+    {
+        "full_name": "YASH",
+        "email": "yash.visitor@example.com",
+        "password": "Visitor@123",
+        "role": "visitor",
+        "label": "Visitor 2",
     },
 ]
 
@@ -47,6 +52,30 @@ DEMO_CREDENTIALS = [
 def _ts_offset(minutes_ago: int) -> str:
     dt = datetime.now(timezone.utc) - timedelta(minutes=minutes_ago)
     return dt.strftime("%Y-%m-%d %H:%M:%S")
+
+
+def ensure_demo_accounts(conn) -> None:
+    """Idempotently ensure all five demo accounts exist without duplicating records."""
+    with write_transaction(conn):
+        for item in DEMO_CREDENTIALS:
+            existing = conn.execute(
+                "SELECT id FROM users WHERE email = ?",
+                (item["email"],),
+            ).fetchone()
+            if not existing:
+                conn.execute(
+                    """
+                    INSERT INTO users (full_name, email, password_hash, role, is_active, created_at)
+                    VALUES (?, ?, ?, ?, 1, ?)
+                    """,
+                    (
+                        item["full_name"],
+                        item["email"],
+                        generate_password_hash(item["password"]),
+                        item["role"],
+                        _ts_offset(180),
+                    ),
+                )
 
 
 def seed_database(db_path: str = Config.DATABASE_PATH, reset: bool = False) -> bool:
@@ -63,6 +92,7 @@ def seed_database(db_path: str = Config.DATABASE_PATH, reset: bool = False) -> b
     try:
         user_count = conn.execute("SELECT COUNT(*) AS c FROM users").fetchone()["c"]
         if user_count > 0 and not reset:
+            ensure_demo_accounts(conn)
             return False
 
         with write_transaction(conn):
@@ -83,11 +113,11 @@ def seed_database(db_path: str = Config.DATABASE_PATH, reset: bool = False) -> b
                 )
                 user_ids[item["email"]] = cur.lastrowid
 
-            admin_id = user_ids["admin@medicaps.edu"]
-            staff1_id = user_ids["staff@medicaps.edu"]
-            staff2_id = user_ids["staff2@medicaps.edu"]
-            visitor1_id = user_ids["visitor@medicaps.edu"]
-            visitor2_id = user_ids["visitor2@medicaps.edu"]
+            admin_id = user_ids["akarsh.admin@example.com"]
+            staff1_id = user_ids["akshat.staff@example.com"]
+            staff2_id = user_ids["nyx.staff@example.com"]
+            visitor1_id = user_ids["akshat.visitor@example.com"]
+            visitor2_id = user_ids["yash.visitor@example.com"]
 
             services_data = [
                 ("Student Admission & Verification", "ADM", "Document verification, enrollment, and ID card issuance.", 6, "active", 0, 150),

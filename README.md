@@ -84,10 +84,11 @@ The SQLite database (`instance/sqcms.db`) is automatically created and seeded on
 
 | Role | Name | Email | Password |
 | :--- | :--- | :--- | :--- |
-| **Visitor** | Aarav Sharma | `visitor@medicaps.edu` | `Visitor@123` |
-| **Staff** | Priya Verma | `staff@medicaps.edu` | `Staff@123` |
-| **Staff 2** | Rohan Patel | `staff2@medicaps.edu` | `Staff@123` |
-| **Administrator** | Dr. Meera Joshi | `admin@medicaps.edu` | `Admin@123` |
+| **Admin** | AKARSH CHOUHAN | `akarsh.admin@example.com` | `Admin@123` |
+| **Staff 1** | AKSHAT LODHI | `akshat.staff@example.com` | `Staff@123` |
+| **Staff 2** | NYX | `nyx.staff@example.com` | `Staff@123` |
+| **Visitor 1** | AKSHAT CARPENTER | `akshat.visitor@example.com` | `Visitor@123` |
+| **Visitor 2** | YASH | `yash.visitor@example.com` | `Visitor@123` |
 
 ### Resetting Demo Data
 To wipe and re-seed fresh demo data at any time:
