@@ -1,0 +1,40 @@
+{% extends "base.html" %}
+{% block title %}Visitor Registration{% endblock %}
+
+{% block content %}
+<div class="container py-3">
+  <div class="row justify-content-center">
+    <div class="col-md-6 col-lg-5">
+      <div class="sqcms-card">
+        <h1 class="h4 fw-bold mb-1">Visitor Registration</h1>
+        <p class="text-muted small mb-4">Create an account to generate digital queue tokens and track waiting status.</p>
+
+        <form method="post" action="{{ url_for('register') }}">
+          <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+          <div class="mb-3">
+            <label for="fullName" class="form-label fw-semibold">Full Name</label>
+            <input type="text" class="form-control" id="fullName" name="full_name" value="{{ full_name|default('') }}" placeholder="e.g., Riya Deshmukh" required minlength="2">
+          </div>
+          <div class="mb-3">
+            <label for="regEmail" class="form-label fw-semibold">Email Address</label>
+            <input type="email" class="form-control" id="regEmail" name="email" value="{{ email|default('') }}" placeholder="name@example.com" required>
+          </div>
+          <div class="mb-3">
+            <label for="regPassword" class="form-label fw-semibold">Password (min 6 characters)</label>
+            <input type="password" class="form-control" id="regPassword" name="password" required minlength="6">
+          </div>
+          <div class="mb-3">
+            <label for="confirmPassword" class="form-label fw-semibold">Confirm Password</label>
+            <input type="password" class="form-control" id="confirmPassword" name="confirm_password" required minlength="6">
+          </div>
+          <button type="submit" class="btn btn-navy w-100 fw-semibold">Register &amp; Open Visitor Dashboard</button>
+        </form>
+
+        <div class="text-center mt-3 small">
+          Already registered? <a href="{{ url_for('login') }}" class="fw-semibold">Sign in here</a>
+        </div>
+      </div>
+    </div>
+  </div>
+</div>
+{% endblock %}

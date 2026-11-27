@@ -1,0 +1,61 @@
+{% extends "base.html" %}
+{% block title %}Login{% endblock %}
+
+{% block content %}
+<div class="container py-3">
+  <div class="row justify-content-center g-4">
+    <div class="col-md-6 col-lg-5">
+      <div class="sqcms-card">
+        <h1 class="h4 fw-bold mb-1">Sign In to SQCMS</h1>
+        <p class="text-muted small mb-4">You will be redirected automatically to your Visitor, Staff, or Admin dashboard.</p>
+
+        <form method="post" action="{{ url_for('login') }}">
+          <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+          <div class="mb-3">
+            <label for="loginEmail" class="form-label fw-semibold">Email Address</label>
+            <input type="email" class="form-control" id="loginEmail" name="email" placeholder="name@medicaps.edu" required autocomplete="email">
+          </div>
+          <div class="mb-3">
+            <label for="loginPassword" class="form-label fw-semibold">Password</label>
+            <input type="password" class="form-control" id="loginPassword" name="password" placeholder="Enter your password" required autocomplete="current-password">
+          </div>
+          <button type="submit" class="btn btn-navy w-100 fw-semibold">Sign In</button>
+        </form>
+
+        <div class="text-center mt-3 small">
+          New visitor? <a href="{{ url_for('register') }}" class="fw-semibold">Create a Visitor account</a>
+        </div>
+      </div>
+    </div>
+
+    <div class="col-md-6 col-lg-5">
+      <div class="sqcms-card">
+        <h2 class="h5 fw-bold mb-2">Demo Accounts (For Testing)</h2>
+        <p class="small text-muted mb-3">
+          Use any of the seeded accounts below to test role-based dashboards and permissions, or click <strong>Fill</strong> to populate the login form.
+        </p>
+
+        <div class="d-flex flex-column gap-2">
+          {% for cred in demo_accounts %}
+            <div class="demo-cred-box d-flex justify-content-between align-items-center gap-2">
+              <div class="small">
+                <div class="fw-bold text-uppercase text-primary">{{ cred.role }} ({{ cred.full_name }})</div>
+                <div>Email: <code>{{ cred.email }}</code></div>
+                <div>Password: <code>{{ cred.password }}</code></div>
+              </div>
+              <button
+                type="button"
+                class="btn btn-outline-primary btn-sm"
+                data-demo-email="{{ cred.email }}"
+                data-demo-password="{{ cred.password }}"
+              >
+                Fill
+              </button>
+            </div>
+          {% endfor %}
+        </div>
+      </div>
+    </div>
+  </div>
+</div>
+{% endblock %}

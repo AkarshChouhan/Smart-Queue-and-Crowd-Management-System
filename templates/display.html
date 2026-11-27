@@ -1,0 +1,84 @@
+{% extends "base.html" %}
+{% block title %}Live Queue Display Board{% endblock %}
+
+{% block content %}
+<div class="container py-2" data-poll-url="{{ url_for('api_display_status') }}" data-poll-interval="{{ app_meta.poll_interval_ms }}">
+  <div class="d-flex flex-wrap justify-content-between align-items-center mb-3 gap-2">
+    <div>
+      <h1 class="h4 fw-bold mb-0">Live Queue &amp; Crowd Display Board</h1>
+      <div class="small text-muted" id="liveSyncTimestamp">Auto-refreshing every {{ (app_meta.poll_interval_ms / 1000)|int }} seconds</div>
+    </div>
+    <div class="d-flex align-items-center gap-2">
+      <span class="small fw-semibold">Crowd Status:</span>
+      <span id="liveCrowdLevel" class="status-pill {% if crowd.crowd_level == 'Low' %}pill-green{% elif crowd.crowd_level == 'Moderate' %}pill-blue{% elif crowd.crowd_level == 'High' %}pill-orange{% else %}pill-red{% endif %}">
+        {{ crowd.crowd_level }}
+      </span>
+      <span class="badge bg-dark">Count: <span id="liveCrowdCount">{{ crowd.effective_count }}</span></span>
+      <a href="{{ url_for('public_display') }}" class="btn btn-outline-secondary btn-sm">Refresh</a>
+    </div>
+  </div>
+
+  {% if crowd.alert_message %}
+    <div class="alert alert-danger fw-semibold">{{ crowd.alert_message }}</div>
+  {% endif %}
+
+  <h2 class="h6 text-uppercase text-muted fw-bold mb-2">Now Serving / Called Tokens</h2>
+  <div class="row" id="displayActiveCalls">
+    {% if active_calls %}
+      {% for call in active_calls %}
+        <div class="col-md-4 mb-3">
+          <div class="sqcms-card text-center mb-0">
+            <div class="text-muted small fw-semibold">{{ call.service_name }}</div>
+            <div class="token-display-code my-2">{{ call.token_number }}</div>
+            <div>
+              <span class="status-pill {% if call.status == 'Serving' %}pill-green{% else %}pill-orange{% endif %}">{{ call.status }}</span>
+              <span class="ms-2 fw-semibold">{{ call.counter_name or 'Counter' }}</span>
+            </div>
+          </div>
+        </div>
+      {% endfor %}
+    {% else %}
+      <div class="col-12">
+        <div class="alert alert-info">No tokens are currently being called.</div>
+      </div>
+    {% endif %}
+  </div>
+
+  <h2 class="h6 text-uppercase text-muted fw-bold mt-3 mb-2">Service Queues Summary</h2>
+  <div class="sqcms-card">
+    <div class="table-responsive">
+      <table class="table table-hover align-middle mb-0">
+        <thead class="table-light">
+          <tr>
+            <th>Code</th>
+            <th>Service Name</th>
+            <th>Queue Status</th>
+            <th>Current Serving</th>
+            <th>Waiting</th>
+            <th>Open Counters</th>
+            <th>Est. Wait (approx.)</th>
+          </tr>
+        </thead>
+        <tbody>
+          {% for item in snapshots %}
+            {% set svc = item.service %}
+            <tr>
+              <td><span class="badge bg-secondary">{{ svc.code }}</span></td>
+              <td class="fw-semibold">{{ svc.name }}</td>
+              <td>
+                <span class="status-pill {% if svc.status == 'active' %}pill-green{% elif svc.status == 'paused' %}pill-orange{% else %}pill-red{% endif %}">
+                  {{ svc.status|title }}
+                </span>
+              </td>
+              <td class="fw-bold text-primary">{{ item.current_serving_token }}</td>
+              <td>{{ item.waiting_count }}</td>
+              <td>{{ item.open_counters }}</td>
+              <td>~{{ item.estimated_wait_minutes }} min</td>
+            </tr>
+          {% endfor %}
+        </tbody>
+      </table>
+    </div>
+  </div>
+</div>
+{% endblock %}

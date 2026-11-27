@@ -1,0 +1,203 @@
+{% extends "base.html" %}
+{% block title %}Visitor Dashboard{% endblock %}
+
+{% block content %}
+<div data-poll-url="{{ url_for('api_visitor_status') }}" data-poll-interval="{{ app_meta.poll_interval_ms }}">
+  <div class="d-flex flex-wrap justify-content-between align-items-center mb-3 gap-2">
+    <div>
+      <h1 class="h4 fw-bold mb-0">Visitor Dashboard</h1>
+      <div class="small text-muted" id="liveSyncTimestamp">Auto-refreshing every {{ (app_meta.poll_interval_ms / 1000)|int }}s</div>
+    </div>
+    <div class="d-flex align-items-center gap-2">
+      <span class="small fw-semibold">Facility Crowd:</span>
+      <span id="liveCrowdLevel" class="status-pill {% if crowd.crowd_level == 'Low' %}pill-green{% elif crowd.crowd_level == 'Moderate' %}pill-blue{% elif crowd.crowd_level == 'High' %}pill-orange{% else %}pill-red{% endif %}">
+        {{ crowd.crowd_level }}
+      </span>
+      <span class="badge bg-secondary">Count: <span id="liveCrowdCount">{{ crowd.effective_count }}</span></span>
+      <a href="{{ url_for('visitor_dashboard') }}" class="btn btn-outline-primary btn-sm">Refresh Queue</a>
+    </div>
+  </div>
+
+  {% if crowd.alert_message %}
+    <div class="alert alert-warning fw-semibold mb-3">
+      {{ crowd.alert_message }}
+      <div class="small fw-normal mt-1">{{ crowd.sensor_status_label }}</div>
+    </div>
+  {% endif %}
+
+  <!-- Notifications Panel -->
+  <div class="sqcms-card">
+    <div class="d-flex justify-content-between align-items-center mb-2">
+      <h2 class="h6 fw-bold mb-0">Queue Notifications ({{ unread_notifications_count }} unread)</h2>
+      {% if unread_notifications_count > 0 %}
+        <form method="post" action="{{ url_for('visitor_mark_notifications_read') }}">
+          <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+          <button type="submit" class="btn btn-outline-secondary btn-sm">Mark All Read</button>
+        </form>
+      {% endif %}
+    </div>
+    {% if notifications %}
+      <div class="d-flex flex-column gap-2">
+        {% for note in notifications[:5] %}
+          <div class="p-2 rounded border {% if not note.is_read %}border-primary bg-light{% endif %}">
+            <div class="d-flex justify-content-between align-items-center">
+              <strong class="small">{{ note.title }}</strong>
+              <span class="small text-muted">{{ note.created_at }}</span>
+            </div>
+            <div class="small text-muted">{{ note.message }}</div>
+          </div>
+        {% endfor %}
+      </div>
+    {% else %}
+      <p class="small text-muted mb-0">No notifications yet. You will be alerted here when your token approaches service or a queue pauses/resumes.</p>
+    {% endif %}
+  </div>
+
+  <!-- Active Tokens Section -->
+  <h2 class="h5 fw-bold mb-2">My Active Tokens</h2>
+  {% if active_tokens %}
+    <div class="row g-3 mb-4">
+      {% for tok in active_tokens %}
+        <div class="col-md-6">
+          <div class="sqcms-card h-100 mb-0 border-primary">
+            <div class="d-flex justify-content-between align-items-start mb-2">
+              <div>
+                <div class="small text-muted fw-semibold">{{ tok.service_name }}</div>
+                <div class="token-display-code">{{ tok.token_number }}</div>
+              </div>
+              <span id="token-status-{{ tok.id }}" class="status-pill {% if tok.status == 'Serving' %}pill-green{% elif tok.status == 'Called' %}pill-orange{% else %}pill-blue{% endif %}">
+                {{ tok.status }}
+              </span>
+            </div>
+
+            {% if tok.service_status == 'paused' %}
+              <div class="alert alert-warning py-1 px-2 small mb-2">Queue is currently paused by staff.</div>
+            {% elif tok.service_status in ['closed', 'inactive'] %}
+              <div class="alert alert-danger py-1 px-2 small mb-2">Queue is currently {{ tok.service_status }}.</div>
+            {% endif %}
+
+            <div class="row g-2 text-center bg-light rounded p-2 mb-3">
+              <div class="col-4">
+                <div class="small text-muted">Position</div>
+                <div id="token-pos-{{ tok.id }}" class="fw-bold">
+                  {% if tok.queue_position == 0 %}Your Turn!{% elif tok.queue_position %}#{{ tok.queue_position }}{% else %}-{% endif %}
+                </div>
+              </div>
+              <div class="col-4">
+                <div class="small text-muted">Now Serving</div>
+                <div id="token-serving-{{ tok.id }}" class="fw-bold text-primary">{{ tok.current_serving_token }}</div>
+              </div>
+              <div class="col-4">
+                <div class="small text-muted">Est. Wait*</div>
+                <div id="token-wait-{{ tok.id }}" class="fw-bold">
+                  {% if tok.estimated_wait_minutes == 0 %}Now{% elif tok.estimated_wait_minutes %}~{{ tok.estimated_wait_minutes }} min{% else %}-{% endif %}
+                </div>
+              </div>
+            </div>
+
+            <div class="d-flex justify-content-between align-items-center small text-muted">
+              <span>
+                {% if tok.counter_name %}
+                  Counter: <strong class="text-dark">{{ tok.counter_name }}</strong>
+                {% else %}
+                  Issued: {{ tok.created_at }}
+                {% endif %}
+              </span>
+              {% if tok.status in ['Waiting', 'Called'] %}
+                <form method="post" action="{{ url_for('visitor_cancel_token', token_id=tok.id) }}" data-confirm="Cancel token {{ tok.token_number }}?">
+                  <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+                  <button type="submit" class="btn btn-outline-danger btn-sm">Cancel Token</button>
+                </form>
+              {% endif %}
+            </div>
+          </div>
+        </div>
+      {% endfor %}
+    </div>
+    <p class="small text-muted mb-4">*Estimated waiting time is approximate and based on average service duration and open counters.</p>
+  {% else %}
+    <div class="sqcms-card text-muted small mb-4">You do not have any active tokens right now. Select a service below to join a queue.</div>
+  {% endif %}
+
+  <!-- Available Services -->
+  <h2 class="h5 fw-bold mb-2">Available Services &mdash; Generate Token</h2>
+  <div class="row g-3 mb-4">
+    {% for item in service_cards %}
+      {% set svc = item.service %}
+      <div class="col-md-6 col-lg-3">
+        <div class="sqcms-card h-100 d-flex flex-column mb-0">
+          <div class="d-flex justify-content-between align-items-center mb-2">
+            <span class="badge bg-secondary">{{ svc.code }}</span>
+            <span class="status-pill {% if svc.status == 'active' %}pill-green{% elif svc.status == 'paused' %}pill-orange{% else %}pill-red{% endif %}">
+              {{ svc.status|title }}
+            </span>
+          </div>
+          <h3 class="h6 fw-bold">{{ svc.name }}</h3>
+          <p class="small text-muted flex-grow-1">{{ svc.description }}</p>
+
+          <div class="small border-top pt-2 mb-3">
+            <div class="d-flex justify-content-between"><span class="text-muted">Now Serving:</span><strong>{{ item.current_serving_token }}</strong></div>
+            <div class="d-flex justify-content-between"><span class="text-muted">Waiting:</span><strong>{{ item.waiting_count }}</strong></div>
+            <div class="d-flex justify-content-between"><span class="text-muted">Approx. Wait:</span><strong>~{{ item.estimated_wait_minutes }} min</strong></div>
+          </div>
+
+          {% if svc.status != 'active' %}
+            <button type="button" class="btn btn-secondary btn-sm w-100" disabled>
+              Queue {{ svc.status|title }}
+            </button>
+          {% elif svc.id in active_service_ids and not svc.allow_duplicate_tokens %}
+            <button type="button" class="btn btn-outline-primary btn-sm w-100" disabled>
+              Active Token Held
+            </button>
+          {% else %}
+            <form method="post" action="{{ url_for('visitor_generate_token') }}">
+              <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+              <input type="hidden" name="service_id" value="{{ svc.id }}">
+              <button type="submit" class="btn btn-navy btn-sm w-100 fw-semibold">Generate Token</button>
+            </form>
+          {% endif %}
+        </div>
+      </div>
+    {% endfor %}
+  </div>
+
+  <!-- Previous Tokens -->
+  <h2 class="h5 fw-bold mb-2">Previous Tokens</h2>
+  <div class="sqcms-card">
+    {% if history_tokens %}
+      <div class="table-responsive">
+        <table class="table table-sm table-hover align-middle mb-0">
+          <thead class="table-light">
+            <tr>
+              <th>Token</th>
+              <th>Service</th>
+              <th>Status</th>
+              <th>Counter</th>
+              <th>Created</th>
+              <th>Completed / Updated</th>
+            </tr>
+          </thead>
+          <tbody>
+            {% for tok in history_tokens %}
+              <tr>
+                <td class="fw-bold">{{ tok.token_number }}</td>
+                <td>{{ tok.service_name }}</td>
+                <td>
+                  <span class="status-pill {% if tok.status == 'Completed' %}pill-green{% else %}pill-red{% endif %}">
+                    {{ tok.status }}
+                  </span>
+                </td>
+                <td>{{ tok.counter_name or '-' }}</td>
+                <td class="small text-muted">{{ tok.created_at }}</td>
+                <td class="small text-muted">{{ tok.completed_at or tok.updated_at }}</td>
+              </tr>
+            {% endfor %}
+          </tbody>
+        </table>
+      </div>
+    {% else %}
+      <p class="small text-muted mb-0">No previous completed, skipped, or cancelled tokens yet.</p>
+    {% endif %}
+  </div>
+</div>
+{% endblock %}

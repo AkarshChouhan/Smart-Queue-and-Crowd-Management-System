@@ -1,0 +1,74 @@
+{% extends "base.html" %}
+{% block title %}Welcome{% endblock %}
+
+{% block content %}
+<div class="container py-2">
+  <div class="sqcms-card border-0" style="background: linear-gradient(135deg, #0f2942 0%, #1c446b 100%); color: #ffffff;">
+    <div class="row align-items-center g-4 p-2">
+      <div class="col-lg-8">
+        <span class="badge bg-info text-dark mb-2">{{ app_meta.institution }}</span>
+        <h1 class="h2 fw-bold mb-2">{{ app_meta.project_name }}</h1>
+        <p class="mb-3 opacity-90">
+          Digitize service queues, obtain digital tokens with live position &amp; approximate waiting time estimates,
+          manage multi-counter operations, and monitor facility crowd levels in real time.
+        </p>
+        <div class="d-flex flex-wrap gap-2">
+          <a href="{{ url_for('login') }}" class="btn btn-light fw-semibold">Sign In to Dashboard</a>
+          <a href="{{ url_for('register') }}" class="btn btn-outline-light">New Visitor Registration</a>
+          <a href="{{ url_for('public_display') }}" class="btn btn-outline-info text-white">Open Live Display Board</a>
+        </div>
+      </div>
+      <div class="col-lg-4">
+        <div class="bg-white text-dark rounded p-3">
+          <div class="small text-uppercase text-muted fw-bold">Current Crowd Status</div>
+          <div class="d-flex align-items-center justify-content-between my-2">
+            <span class="h4 mb-0 fw-bold">{{ crowd.effective_count }} People</span>
+            <span class="status-pill {% if crowd.crowd_level == 'Low' %}pill-green{% elif crowd.crowd_level == 'Moderate' %}pill-blue{% elif crowd.crowd_level == 'High' %}pill-orange{% else %}pill-red{% endif %}">
+              {{ crowd.crowd_level }}
+            </span>
+          </div>
+          <div class="small text-muted">{{ crowd.waiting_total }} waiting across active queues</div>
+          <div class="small text-muted mt-1">{{ crowd.sensor_status_label }}</div>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <div class="d-flex justify-content-between align-items-center mb-3">
+    <h2 class="h5 fw-bold mb-0">Live Service Queues</h2>
+    <a href="{{ url_for('login') }}" class="btn btn-navy btn-sm">Login to Join a Queue</a>
+  </div>
+
+  <div class="row g-3">
+    {% for item in snapshots %}
+      {% set svc = item.service %}
+      <div class="col-md-6 col-lg-3">
+        <div class="sqcms-card h-100 mb-0">
+          <div class="d-flex justify-content-between align-items-start mb-2">
+            <span class="badge bg-secondary">{{ svc.code }}</span>
+            <span class="status-pill {% if svc.status == 'active' %}pill-green{% elif svc.status == 'paused' %}pill-orange{% else %}pill-red{% endif %}">
+              {{ svc.status|title }}
+            </span>
+          </div>
+          <h3 class="h6 fw-bold mb-1">{{ svc.name }}</h3>
+          <p class="small text-muted mb-3">{{ svc.description }}</p>
+          <div class="border-top pt-2 small">
+            <div class="d-flex justify-content-between">
+              <span class="text-muted">Now Serving:</span>
+              <strong class="text-primary">{{ item.current_serving_token }}</strong>
+            </div>
+            <div class="d-flex justify-content-between">
+              <span class="text-muted">Waiting:</span>
+              <strong>{{ item.waiting_count }}</strong>
+            </div>
+            <div class="d-flex justify-content-between">
+              <span class="text-muted">Est. Wait (approx.):</span>
+              <strong>~{{ item.estimated_wait_minutes }} min</strong>
+            </div>
+          </div>
+        </div>
+      </div>
+    {% endfor %}
+  </div>
+</div>
+{% endblock %}

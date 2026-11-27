@@ -1,0 +1,167 @@
+{% extends "base.html" %}
+{% block title %}Administrator Dashboard{% endblock %}
+
+{% block content %}
+<div data-poll-url="{{ url_for('api_admin_status') }}" data-poll-interval="{{ app_meta.poll_interval_ms }}">
+  <div class="d-flex flex-wrap justify-content-between align-items-center mb-3 gap-2">
+    <div>
+      <h1 class="h4 fw-bold mb-0">Administrator Dashboard</h1>
+      <div class="small text-muted" id="liveSyncTimestamp">System-wide queue, counter, crowd, and audit overview</div>
+    </div>
+    <div class="d-flex gap-2">
+      <a href="{{ url_for('admin_reports') }}" class="btn btn-navy btn-sm">View Reports</a>
+      <a href="{{ url_for('admin_crowd') }}" class="btn btn-outline-primary btn-sm">Crowd Thresholds</a>
+    </div>
+  </div>
+
+  {% if crowd.alert_message %}
+    <div class="alert alert-danger fw-semibold">{{ crowd.alert_message }}</div>
+  {% endif %}
+
+  <!-- Summary KPI Cards -->
+  <div class="row g-3 mb-4">
+    <div class="col-6 col-lg">
+      <div class="stat-card">
+        <div class="stat-label">Total Users</div>
+        <div class="stat-value">{{ stats.total_users }}</div>
+      </div>
+    </div>
+    <div class="col-6 col-lg">
+      <div class="stat-card stat-green">
+        <div class="stat-label">Active Queues</div>
+        <div class="stat-value">{{ stats.active_queues }} / {{ stats.total_services }}</div>
+      </div>
+    </div>
+    <div class="col-6 col-lg">
+      <div class="stat-card stat-orange">
+        <div class="stat-label">Waiting Tokens</div>
+        <div class="stat-value">{{ stats.waiting_tokens }}</div>
+      </div>
+    </div>
+    <div class="col-6 col-lg">
+      <div class="stat-card stat-green">
+        <div class="stat-label">Completed Tokens</div>
+        <div class="stat-value">{{ stats.completed_tokens }}</div>
+      </div>
+    </div>
+    <div class="col-12 col-lg">
+      <div class="stat-card">
+        <div class="stat-label">Open Counters</div>
+        <div class="stat-value">{{ stats.open_counters }} / {{ stats.total_counters }}</div>
+      </div>
+    </div>
+  </div>
+
+  <!-- Live Crowd Status Strip -->
+  <div class="sqcms-card">
+    <div class="d-flex flex-wrap justify-content-between align-items-center gap-2">
+      <div>
+        <div class="small text-uppercase text-muted fw-bold">Live Crowd Status</div>
+        <div class="mt-1">
+          <span id="liveCrowdLevel" class="status-pill {% if crowd.crowd_level == 'Low' %}pill-green{% elif crowd.crowd_level == 'Moderate' %}pill-blue{% elif crowd.crowd_level == 'High' %}pill-orange{% else %}pill-red{% endif %}">
+            {{ crowd.crowd_level }}
+          </span>
+          <span class="ms-2 fw-bold">Effective Count: <span id="liveCrowdCount">{{ crowd.effective_count }}</span></span>
+          <span class="ms-2 small text-muted">(Queue Waiting: {{ crowd.waiting_total }}, Manual Entry: {{ crowd.manual_count }})</span>
+        </div>
+        <div class="small text-muted mt-1">{{ crowd.sensor_status_label }}</div>
+      </div>
+      <div class="small text-end">
+        <div>Thresholds: Low &le; {{ crowd.settings.low_max }} | Moderate &le; {{ crowd.settings.moderate_max }} | High &le; {{ crowd.settings.high_max }} | Critical &gt; {{ crowd.settings.high_max }}</div>
+        <a href="{{ url_for('admin_crowd') }}" class="btn btn-outline-primary btn-sm mt-2">Configure / Update Crowd</a>
+      </div>
+    </div>
+  </div>
+
+  <!-- Active Queues Table -->
+  <div class="sqcms-card">
+    <div class="d-flex justify-content-between align-items-center mb-2">
+      <h2 class="h5 fw-bold mb-0">All Service Queues</h2>
+      <a href="{{ url_for('admin_services') }}" class="btn btn-outline-secondary btn-sm">Configure Services</a>
+    </div>
+    <div class="table-responsive">
+      <table class="table table-sm table-hover align-middle mb-0">
+        <thead class="table-light">
+          <tr>
+            <th>Code</th>
+            <th>Service Name</th>
+            <th>Status</th>
+            <th>Waiting</th>
+            <th>Open Counters</th>
+            <th>Now Serving</th>
+            <th>Approx. Wait</th>
+          </tr>
+        </thead>
+        <tbody>
+          {% for item in service_snapshots %}
+            {% set svc = item.service %}
+            <tr>
+              <td><span class="badge bg-secondary">{{ svc.code }}</span></td>
+              <td class="fw-semibold">{{ svc.name }}</td>
+              <td>
+                <span class="status-pill {% if svc.status == 'active' %}pill-green{% elif svc.status == 'paused' %}pill-orange{% else %}pill-red{% endif %}">
+                  {{ svc.status|title }}
+                </span>
+              </td>
+              <td><strong>{{ item.waiting_count }}</strong></td>
+              <td>{{ item.open_counters }}</td>
+              <td class="fw-bold text-primary">{{ item.current_serving_token }}</td>
+              <td>~{{ item.estimated_wait_minutes }} min</td>
+            </tr>
+          {% endfor %}
+        </tbody>
+      </table>
+    </div>
+  </div>
+
+  <div class="row g-3">
+    <div class="col-lg-6">
+      <div class="sqcms-card h-100 mb-0">
+        <div class="d-flex justify-content-between align-items-center mb-2">
+          <h2 class="h6 fw-bold mb-0">Recent Admin Activity Logs</h2>
+          <a href="{{ url_for('admin_logs') }}" class="small">View All</a>
+        </div>
+        {% if recent_logs %}
+          <ul class="list-group list-group-flush small">
+            {% for log in recent_logs %}
+              <li class="list-group-item px-0">
+                <div class="d-flex justify-content-between">
+                  <strong>{{ log.action }}</strong>
+                  <span class="text-muted">{{ log.created_at }}</span>
+                </div>
+                <div class="text-muted">{{ log.details }} ({{ log.admin_name }})</div>
+              </li>
+            {% endfor %}
+          </ul>
+        {% else %}
+          <p class="small text-muted mb-0">No admin logs recorded yet.</p>
+        {% endif %}
+      </div>
+    </div>
+
+    <div class="col-lg-6">
+      <div class="sqcms-card h-100 mb-0">
+        <div class="d-flex justify-content-between align-items-center mb-2">
+          <h2 class="h6 fw-bold mb-0">Recent Queue Events</h2>
+          <a href="{{ url_for('admin_logs') }}" class="small">View All</a>
+        </div>
+        {% if recent_events %}
+          <ul class="list-group list-group-flush small">
+            {% for ev in recent_events %}
+              <li class="list-group-item px-0">
+                <div class="d-flex justify-content-between">
+                  <strong>{{ ev.event_type }} {% if ev.token_number %}({{ ev.token_number }}){% endif %}</strong>
+                  <span class="text-muted">{{ ev.created_at }}</span>
+                </div>
+                <div class="text-muted">{{ ev.service_name }} &mdash; {{ ev.details }}</div>
+              </li>
+            {% endfor %}
+          </ul>
+        {% else %}
+          <p class="small text-muted mb-0">No queue events recorded yet.</p>
+        {% endif %}
+      </div>
+    </div>
+  </div>
+</div>
+{% endblock %}

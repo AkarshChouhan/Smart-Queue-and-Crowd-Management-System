@@ -1,0 +1,301 @@
+{% extends "base.html" %}
+{% block title %}Staff Counter Dashboard{% endblock %}
+
+{% block content %}
+<div data-poll-url="{{ url_for('api_staff_status') }}" data-poll-interval="{{ app_meta.poll_interval_ms }}">
+  <div class="d-flex flex-wrap justify-content-between align-items-center mb-3 gap-2">
+    <div>
+      <h1 class="h4 fw-bold mb-0">Staff / Operator Counter Console</h1>
+      <div class="small text-muted" id="liveSyncTimestamp">Manage assigned counters, queue state, and crowd status</div>
+    </div>
+    <div class="d-flex align-items-center gap-2">
+      <span class="small fw-semibold">Crowd Level:</span>
+      <span id="liveCrowdLevel" class="status-pill {% if crowd.crowd_level == 'Low' %}pill-green{% elif crowd.crowd_level == 'Moderate' %}pill-blue{% elif crowd.crowd_level == 'High' %}pill-orange{% else %}pill-red{% endif %}">
+        {{ crowd.crowd_level }}
+      </span>
+      <span class="badge bg-dark">Count: <span id="liveCrowdCount">{{ crowd.effective_count }}</span></span>
+      <a href="{{ url_for('staff_dashboard') }}" class="btn btn-outline-primary btn-sm">Refresh</a>
+    </div>
+  </div>
+
+  {% if crowd.alert_message %}
+    <div class="alert alert-danger fw-semibold">{{ crowd.alert_message }}</div>
+  {% endif %}
+
+  <!-- Assigned Counters -->
+  <h2 class="h5 fw-bold mb-2">My Assigned Counters</h2>
+  {% if counters %}
+    <div class="row g-3 mb-4">
+      {% for counter in counters %}
+        <div class="col-lg-6">
+          <div class="sqcms-card h-100 mb-0">
+            <div class="d-flex justify-content-between align-items-start mb-2">
+              <div>
+                <h3 class="h5 fw-bold mb-0">{{ counter.name }}</h3>
+                <div class="small text-muted">Service: {{ counter.service_name }} ({{ counter.service_code }})</div>
+              </div>
+              <div class="d-flex gap-1">
+                <span class="status-pill {% if counter.status == 'open' %}pill-green{% else %}pill-red{% endif %}">
+                  Counter {{ counter.status|title }}
+                </span>
+                <span class="status-pill {% if counter.service_status == 'active' %}pill-green{% elif counter.service_status == 'paused' %}pill-orange{% else %}pill-red{% endif %}">
+                  Queue {{ counter.service_status|title }}
+                </span>
+              </div>
+            </div>
+
+            <div class="bg-light rounded p-3 mb-3">
+              <div class="d-flex justify-content-between align-items-center">
+                <div>
+                  <div class="small text-muted text-uppercase fw-semibold">Current Token at Counter</div>
+                  {% if counter.current_token %}
+                    <div class="token-display-code">{{ counter.current_token.token_number }}</div>
+                    <div class="small">
+                      Visitor: <strong>{{ counter.current_token.visitor_name }}</strong> &mdash;
+                      <span class="status-pill {% if counter.current_token.status == 'Serving' %}pill-green{% else %}pill-orange{% endif %}">
+                        {{ counter.current_token.status }}
+                      </span>
+                    </div>
+                  {% else %}
+                    <div class="h5 text-muted my-2">No active token</div>
+                  {% endif %}
+                </div>
+                <div class="text-end">
+                  <div class="small text-muted">Waiting in Queue</div>
+                  <div class="h3 fw-bold text-primary mb-0">{{ counter.waiting_count }}</div>
+                </div>
+              </div>
+            </div>
+
+            <div class="d-flex flex-wrap gap-2">
+              {% if not counter.current_token %}
+                <form method="post" action="{{ url_for('staff_call_next', counter_id=counter.id) }}">
+                  <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+                  <button type="submit" class="btn btn-navy fw-semibold" {% if counter.service_status != 'active' or counter.status != 'open' %}disabled{% endif %}>
+                    Call Next Token
+                  </button>
+                </form>
+              {% else %}
+                {% if counter.current_token.status == 'Called' %}
+                  <form method="post" action="{{ url_for('staff_token_action', token_id=counter.current_token.id, action='serve') }}">
+                    <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+                    <input type="hidden" name="counter_id" value="{{ counter.id }}">
+                    <button type="submit" class="btn btn-primary btn-sm fw-semibold">Start Serving</button>
+                  </form>
+                  <form method="post" action="{{ url_for('staff_token_action', token_id=counter.current_token.id, action='recall') }}">
+                    <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+                    <input type="hidden" name="counter_id" value="{{ counter.id }}">
+                    <button type="submit" class="btn btn-outline-warning btn-sm fw-semibold">Recall</button>
+                  </form>
+                {% endif %}
+                <form method="post" action="{{ url_for('staff_token_action', token_id=counter.current_token.id, action='complete') }}">
+                  <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+                  <input type="hidden" name="counter_id" value="{{ counter.id }}">
+                  <button type="submit" class="btn btn-success btn-sm fw-semibold">Mark Completed</button>
+                </form>
+                <form method="post" action="{{ url_for('staff_token_action', token_id=counter.current_token.id, action='skip') }}">
+                  <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+                  <input type="hidden" name="counter_id" value="{{ counter.id }}">
+                  <button type="submit" class="btn btn-warning btn-sm fw-semibold">Skip Token</button>
+                </form>
+                <form method="post" action="{{ url_for('staff_token_action', token_id=counter.current_token.id, action='cancel') }}" data-confirm="Cancel token {{ counter.current_token.token_number }}?">
+                  <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+                  <input type="hidden" name="counter_id" value="{{ counter.id }}">
+                  <button type="submit" class="btn btn-outline-danger btn-sm">Cancel</button>
+                </form>
+              {% endif %}
+            </div>
+          </div>
+        </div>
+      {% endfor %}
+    </div>
+  {% else %}
+    <div class="alert alert-warning">You have no counters assigned yet. Ask an Administrator to assign you to a counter.</div>
+  {% endif %}
+
+  <div class="row g-3 mb-4">
+    <!-- Queue Pause/Resume Controls -->
+    <div class="col-lg-7">
+      <div class="sqcms-card h-100 mb-0">
+        <h2 class="h5 fw-bold mb-3">Assigned Service Queue Controls</h2>
+        {% if assigned_services %}
+          <div class="table-responsive">
+            <table class="table table-sm align-middle mb-0">
+              <thead class="table-light">
+                <tr>
+                  <th>Service</th>
+                  <th>Status</th>
+                  <th>Waiting</th>
+                  <th>Now Serving</th>
+                  <th>Queue Control</th>
+                </tr>
+              </thead>
+              <tbody>
+                {% for item in assigned_services %}
+                  {% set svc = item.service %}
+                  <tr>
+                    <td class="fw-semibold">{{ svc.name }} <span class="badge bg-secondary">{{ svc.code }}</span></td>
+                    <td>
+                      <span class="status-pill {% if svc.status == 'active' %}pill-green{% elif svc.status == 'paused' %}pill-orange{% else %}pill-red{% endif %}">
+                        {{ svc.status|title }}
+                      </span>
+                    </td>
+                    <td><strong>{{ item.waiting_count }}</strong></td>
+                    <td>{{ item.current_serving_token }}</td>
+                    <td>
+                      {% if svc.status == 'active' %}
+                        <form method="post" action="{{ url_for('staff_set_service_status', service_id=svc.id) }}">
+                          <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+                          <input type="hidden" name="status" value="paused">
+                          <button type="submit" class="btn btn-warning btn-sm">Pause Queue</button>
+                        </form>
+                      {% elif svc.status == 'paused' %}
+                        <form method="post" action="{{ url_for('staff_set_service_status', service_id=svc.id) }}">
+                          <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+                          <input type="hidden" name="status" value="active">
+                          <button type="submit" class="btn btn-success btn-sm">Resume Queue</button>
+                        </form>
+                      {% else %}
+                        <span class="small text-muted">Managed by Admin</span>
+                      {% endif %}
+                    </td>
+                  </tr>
+                {% endfor %}
+              </tbody>
+            </table>
+          </div>
+        {% else %}
+          <p class="small text-muted mb-0">No assigned services.</p>
+        {% endif %}
+      </div>
+    </div>
+
+    <!-- Manual Crowd Update -->
+    <div class="col-lg-5">
+      <div class="sqcms-card h-100 mb-0">
+        <h2 class="h5 fw-bold mb-1">Manual Crowd Count Update</h2>
+        <div class="small text-muted mb-3">{{ crowd.sensor_status_label }}</div>
+        <form method="post" action="{{ url_for('staff_update_crowd') }}">
+          <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+          <div class="row g-2 mb-2">
+            <div class="col-6">
+              <label class="form-label small fw-semibold">Physical Headcount</label>
+              <input type="number" name="manual_count" min="0" max="5000" value="{{ crowd.manual_count }}" class="form-control form-control-sm" required>
+            </div>
+            <div class="col-6">
+              <label class="form-label small fw-semibold">Scope / Service</label>
+              <select name="service_id" class="form-select form-select-sm">
+                <option value="">All / Lobby Area</option>
+                {% for item in assigned_services %}
+                  <option value="{{ item.service.id }}">{{ item.service.name }}</option>
+                {% endfor %}
+              </select>
+            </div>
+          </div>
+          <div class="mb-2">
+            <input type="text" name="notes" class="form-control form-control-sm" placeholder="Optional note (e.g., Peak lunch rush)">
+          </div>
+          <button type="submit" class="btn btn-navy btn-sm w-100">Update Crowd Status</button>
+        </form>
+      </div>
+    </div>
+  </div>
+
+  <!-- Waiting Tokens Queue -->
+  <div class="sqcms-card">
+    <h2 class="h5 fw-bold mb-3">Waiting Tokens ({{ waiting_tokens|length }})</h2>
+    {% if waiting_tokens %}
+      <div class="table-responsive">
+        <table class="table table-sm table-hover align-middle mb-0">
+          <thead class="table-light">
+            <tr>
+              <th>Token</th>
+              <th>Service</th>
+              <th>Visitor</th>
+              <th>Created At</th>
+              <th>Actions</th>
+            </tr>
+          </thead>
+          <tbody>
+            {% for tok in waiting_tokens %}
+              <tr>
+                <td class="fw-bold text-primary">{{ tok.token_number }}</td>
+                <td>{{ tok.service_name }}</td>
+                <td>{{ tok.visitor_name }}</td>
+                <td class="small text-muted">{{ tok.created_at }}</td>
+                <td class="d-flex gap-1">
+                  <form method="post" action="{{ url_for('staff_token_action', token_id=tok.id, action='skip') }}">
+                    <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+                    <button type="submit" class="btn btn-outline-warning btn-sm">Skip</button>
+                  </form>
+                  <form method="post" action="{{ url_for('staff_token_action', token_id=tok.id, action='cancel') }}" data-confirm="Cancel waiting token {{ tok.token_number }}?">
+                    <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+                    <button type="submit" class="btn btn-outline-danger btn-sm">Cancel</button>
+                  </form>
+                </td>
+              </tr>
+            {% endfor %}
+          </tbody>
+        </table>
+      </div>
+    {% else %}
+      <p class="small text-muted mb-0">No waiting tokens in your assigned queues.</p>
+    {% endif %}
+  </div>
+
+  <!-- Recent Skipped / Completed Tokens (Recall support) -->
+  <div class="sqcms-card">
+    <h2 class="h5 fw-bold mb-3">Recent Skipped &amp; Completed Tokens</h2>
+    {% if recent_tokens %}
+      <div class="table-responsive">
+        <table class="table table-sm align-middle mb-0">
+          <thead class="table-light">
+            <tr>
+              <th>Token</th>
+              <th>Service</th>
+              <th>Visitor</th>
+              <th>Status</th>
+              <th>Counter</th>
+              <th>Updated</th>
+              <th>Action</th>
+            </tr>
+          </thead>
+          <tbody>
+            {% for tok in recent_tokens %}
+              <tr>
+                <td class="fw-bold">{{ tok.token_number }}</td>
+                <td>{{ tok.service_name }}</td>
+                <td>{{ tok.visitor_name }}</td>
+                <td>
+                  <span class="status-pill {% if tok.status == 'Completed' %}pill-green{% else %}pill-red{% endif %}">{{ tok.status }}</span>
+                </td>
+                <td>{{ tok.counter_name or '-' }}</td>
+                <td class="small text-muted">{{ tok.updated_at }}</td>
+                <td>
+                  {% if tok.status == 'Skipped' and counters %}
+                    <form method="post" action="{{ url_for('staff_token_action', token_id=tok.id, action='recall') }}" class="d-flex gap-1">
+                      <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+                      <select name="counter_id" class="form-select form-select-sm" style="max-width: 180px;">
+                        {% for c in counters %}
+                          {% if c.service_id == tok.service_id %}
+                            <option value="{{ c.id }}">{{ c.name }}</option>
+                          {% endif %}
+                        {% endfor %}
+                      </select>
+                      <button type="submit" class="btn btn-outline-primary btn-sm">Recall</button>
+                    </form>
+                  {% else %}
+                    <span class="small text-muted">-</span>
+                  {% endif %}
+                </td>
+              </tr>
+            {% endfor %}
+          </tbody>
+        </table>
+      </div>
+    {% else %}
+      <p class="small text-muted mb-0">No completed or skipped tokens yet.</p>
+    {% endif %}
+  </div>
+</div>
+{% endblock %}

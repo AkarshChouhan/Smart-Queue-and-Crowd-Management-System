@@ -1,0 +1,118 @@
+{% extends "base.html" %}
+{% block title %}Reports &amp; Analytics{% endblock %}
+
+{% block content %}
+<div class="d-flex flex-wrap justify-content-between align-items-center mb-3 gap-2">
+  <h1 class="h4 fw-bold mb-0">Queue &amp; Crowd Reports</h1>
+  <div class="d-flex gap-2">
+    <form method="get" action="{{ url_for('admin_reports') }}" class="d-flex gap-2">
+      <select name="service_id" class="form-select form-select-sm" onchange="this.form.submit()">
+        <option value="">All Services</option>
+        {% for svc in services %}
+          <option value="{{ svc.id }}" {% if selected_service_id == svc.id %}selected{% endif %}>{{ svc.name }} ({{ svc.code }})</option>
+        {% endfor %}
+      </select>
+    </form>
+    <a href="{{ url_for('admin_reports_csv', service_id=selected_service_id or '') }}" class="btn btn-navy btn-sm">Export CSV</a>
+  </div>
+</div>
+
+<div class="row g-3 mb-4">
+  <div class="col-6 col-lg-3">
+    <div class="stat-card">
+      <div class="stat-label">Total Queue Volume</div>
+      <div class="stat-value">{{ summary.total_tokens }}</div>
+    </div>
+  </div>
+  <div class="col-6 col-lg-3">
+    <div class="stat-card stat-green">
+      <div class="stat-label">Tokens Completed</div>
+      <div class="stat-value">{{ summary.completed_count }}</div>
+    </div>
+  </div>
+  <div class="col-6 col-lg-3">
+    <div class="stat-card stat-orange">
+      <div class="stat-label">Avg Waiting Time</div>
+      <div class="stat-value">{{ summary.avg_wait_minutes }} min</div>
+    </div>
+  </div>
+  <div class="col-6 col-lg-3">
+    <div class="stat-card">
+      <div class="stat-label">Avg Service Time</div>
+      <div class="stat-value">{{ summary.avg_service_minutes }} min</div>
+    </div>
+  </div>
+</div>
+
+<div class="sqcms-card">
+  <h2 class="h6 fw-bold mb-3">Service-Wise Queue Performance</h2>
+  <div class="table-responsive">
+    <table class="table table-sm table-hover align-middle mb-0">
+      <thead class="table-light">
+        <tr>
+          <th>Code</th>
+          <th>Service</th>
+          <th>Status</th>
+          <th>Total</th>
+          <th>Waiting</th>
+          <th>Completed</th>
+          <th>Skipped</th>
+          <th>Cancelled</th>
+          <th>Avg Wait (min)</th>
+        </tr>
+      </thead>
+      <tbody>
+        {% for row in summary.service_breakdown %}
+          <tr>
+            <td><span class="badge bg-secondary">{{ row.code }}</span></td>
+            <td class="fw-semibold">{{ row.name }}</td>
+            <td>
+              <span class="status-pill {% if row.status == 'active' %}pill-green{% elif row.status == 'paused' %}pill-orange{% else %}pill-red{% endif %}">
+                {{ row.status|title }}
+              </span>
+            </td>
+            <td class="fw-bold">{{ row.total }}</td>
+            <td>{{ row.waiting }}</td>
+            <td class="text-success fw-semibold">{{ row.completed }}</td>
+            <td>{{ row.skipped }}</td>
+            <td>{{ row.cancelled }}</td>
+            <td>{{ row.avg_wait_min }}</td>
+          </tr>
+        {% endfor %}
+      </tbody>
+    </table>
+  </div>
+</div>
+
+<div class="sqcms-card">
+  <h2 class="h6 fw-bold mb-3">Recent Crowd History Snapshot</h2>
+  <div class="table-responsive">
+    <table class="table table-sm align-middle mb-0">
+      <thead class="table-light">
+        <tr>
+          <th>Recorded At</th>
+          <th>Crowd Level</th>
+          <th>Effective Count</th>
+          <th>Source</th>
+          <th>Notes</th>
+        </tr>
+      </thead>
+      <tbody>
+        {% for cr in summary.crowd_history[:12] %}
+          <tr>
+            <td class="small text-muted">{{ cr.recorded_at }}</td>
+            <td>
+              <span class="status-pill {% if cr.crowd_level == 'Low' %}pill-green{% elif cr.crowd_level == 'Moderate' %}pill-blue{% elif cr.crowd_level == 'High' %}pill-orange{% else %}pill-red{% endif %}">
+                {{ cr.crowd_level }}
+              </span>
+            </td>
+            <td class="fw-bold">{{ cr.effective_count }}</td>
+            <td class="small">{{ cr.source }}</td>
+            <td class="small text-muted">{{ cr.notes }}</td>
+          </tr>
+        {% endfor %}
+      </tbody>
+    </table>
+  </div>
+</div>
+{% endblock %}

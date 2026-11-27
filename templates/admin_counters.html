@@ -1,0 +1,102 @@
+{% extends "base.html" %}
+{% block title %}Manage Counters &amp; Staff{% endblock %}
+
+{% block content %}
+<h1 class="h4 fw-bold mb-3">Counters &amp; Staff Assignments</h1>
+
+<div class="sqcms-card">
+  <h2 class="h6 fw-bold mb-3">Add New Counter</h2>
+  <form method="post" action="{{ url_for('admin_counters') }}" class="row g-3">
+    <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+    <input type="hidden" name="action" value="create">
+    <div class="col-md-3">
+      <label class="form-label small fw-semibold">Counter Name</label>
+      <input type="text" name="name" class="form-control form-control-sm" placeholder="e.g., Counter 5 - Exam Desk" required>
+    </div>
+    <div class="col-md-3">
+      <label class="form-label small fw-semibold">Assigned Service</label>
+      <select name="service_id" class="form-select form-select-sm" required>
+        {% for svc in services %}
+          <option value="{{ svc.id }}">{{ svc.name }} ({{ svc.code }})</option>
+        {% endfor %}
+      </select>
+    </div>
+    <div class="col-md-3">
+      <label class="form-label small fw-semibold">Assigned Staff Operator</label>
+      <select name="staff_id" class="form-select form-select-sm">
+        <option value="">-- Unassigned --</option>
+        {% for st in staff_users %}
+          <option value="{{ st.id }}">{{ st.full_name }} ({{ st.email }})</option>
+        {% endfor %}
+      </select>
+    </div>
+    <div class="col-md-2">
+      <label class="form-label small fw-semibold">Status</label>
+      <select name="status" class="form-select form-select-sm">
+        <option value="open">Open</option>
+        <option value="closed">Closed</option>
+      </select>
+    </div>
+    <div class="col-md-1 d-flex align-items-end">
+      <button type="submit" class="btn btn-navy btn-sm w-100">Add</button>
+    </div>
+  </form>
+</div>
+
+<div class="sqcms-card">
+  <h2 class="h6 fw-bold mb-3">Existing Counters</h2>
+  <div class="table-responsive">
+    <table class="table table-sm align-middle mb-0">
+      <thead class="table-light">
+        <tr>
+          <th>Counter Name</th>
+          <th>Service</th>
+          <th>Assigned Staff</th>
+          <th>Status</th>
+          <th>Current Token</th>
+          <th>Save</th>
+        </tr>
+      </thead>
+      <tbody>
+        {% for c in counters %}
+          <tr>
+            <td>
+              <form method="post" action="{{ url_for('admin_counters') }}" id="counter-form-{{ c.id }}">
+                <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+                <input type="hidden" name="action" value="update">
+                <input type="hidden" name="counter_id" value="{{ c.id }}">
+                <input type="text" name="name" value="{{ c.name }}" class="form-control form-control-sm" required>
+              </form>
+            </td>
+            <td>
+              <select form="counter-form-{{ c.id }}" name="service_id" class="form-select form-select-sm">
+                {% for svc in services %}
+                  <option value="{{ svc.id }}" {% if svc.id == c.service_id %}selected{% endif %}>{{ svc.name }}</option>
+                {% endfor %}
+              </select>
+            </td>
+            <td>
+              <select form="counter-form-{{ c.id }}" name="staff_id" class="form-select form-select-sm">
+                <option value="">-- Unassigned --</option>
+                {% for st in staff_users %}
+                  <option value="{{ st.id }}" {% if st.id == c.staff_id %}selected{% endif %}>{{ st.full_name }}</option>
+                {% endfor %}
+              </select>
+            </td>
+            <td>
+              <select form="counter-form-{{ c.id }}" name="status" class="form-select form-select-sm">
+                <option value="open" {% if c.status == 'open' %}selected{% endif %}>Open</option>
+                <option value="closed" {% if c.status == 'closed' %}selected{% endif %}>Closed</option>
+              </select>
+            </td>
+            <td class="fw-bold text-primary">{{ c.current_token_number or '-' }}</td>
+            <td>
+              <button type="submit" form="counter-form-{{ c.id }}" class="btn btn-primary btn-sm">Update</button>
+            </td>
+          </tr>
+        {% endfor %}
+      </tbody>
+    </table>
+  </div>
+</div>
+{% endblock %}

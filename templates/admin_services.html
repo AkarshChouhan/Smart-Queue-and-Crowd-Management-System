@@ -1,0 +1,119 @@
+{% extends "base.html" %}
+{% block title %}Manage Services{% endblock %}
+
+{% block content %}
+<h1 class="h4 fw-bold mb-3">Manage Services &amp; Queue Policies</h1>
+
+<div class="sqcms-card">
+  <h2 class="h6 fw-bold mb-3">Add New Service</h2>
+  <form method="post" action="{{ url_for('admin_services') }}" class="row g-3">
+    <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+    <input type="hidden" name="action" value="create">
+    <div class="col-md-4">
+      <label class="form-label small fw-semibold">Service Name</label>
+      <input type="text" name="name" class="form-control form-control-sm" placeholder="e.g., Examination Cell" required>
+    </div>
+    <div class="col-md-2">
+      <label class="form-label small fw-semibold">Code (2-8 chars)</label>
+      <input type="text" name="code" class="form-control form-control-sm" placeholder="EXM" maxlength="8" required>
+    </div>
+    <div class="col-md-2">
+      <label class="form-label small fw-semibold">Avg Service (min)</label>
+      <input type="number" name="avg_service_minutes" class="form-control form-control-sm" value="5" min="1" max="240" required>
+    </div>
+    <div class="col-md-2">
+      <label class="form-label small fw-semibold">Max Queue</label>
+      <input type="number" name="max_queue_size" class="form-control form-control-sm" value="150" min="1" max="2000" required>
+    </div>
+    <div class="col-md-2">
+      <label class="form-label small fw-semibold">Initial Status</label>
+      <select name="status" class="form-select form-select-sm">
+        <option value="active">Active</option>
+        <option value="paused">Paused</option>
+        <option value="closed">Closed</option>
+        <option value="inactive">Inactive</option>
+      </select>
+    </div>
+    <div class="col-md-8">
+      <label class="form-label small fw-semibold">Description</label>
+      <input type="text" name="description" class="form-control form-control-sm" placeholder="Short description of services offered">
+    </div>
+    <div class="col-md-2 d-flex align-items-end">
+      <div class="form-check">
+        <input class="form-check-input" type="checkbox" name="allow_duplicate_tokens" id="newDupCheck">
+        <label class="form-check-label small" for="newDupCheck">Allow Duplicates</label>
+      </div>
+    </div>
+    <div class="col-md-2 d-flex align-items-end">
+      <button type="submit" class="btn btn-navy btn-sm w-100">Add Service</button>
+    </div>
+  </form>
+</div>
+
+<div class="sqcms-card">
+  <h2 class="h6 fw-bold mb-3">Existing Services</h2>
+  <div class="table-responsive">
+    <table class="table table-sm align-middle mb-0">
+      <thead class="table-light">
+        <tr>
+          <th>Code</th>
+          <th>Service Configuration</th>
+          <th>Waiting</th>
+          <th>Status</th>
+          <th>Save Changes</th>
+        </tr>
+      </thead>
+      <tbody>
+        {% for item in services %}
+          {% set svc = item.service %}
+          <tr>
+            <td><span class="badge bg-secondary">{{ svc.code }}</span></td>
+            <td>
+              <form method="post" action="{{ url_for('admin_services') }}" id="svc-form-{{ svc.id }}" class="row g-2">
+                <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+                <input type="hidden" name="action" value="update">
+                <input type="hidden" name="service_id" value="{{ svc.id }}">
+                <div class="col-md-4">
+                  <input type="text" name="name" value="{{ svc.name }}" class="form-control form-control-sm" required>
+                </div>
+                <div class="col-md-4">
+                  <input type="text" name="description" value="{{ svc.description }}" class="form-control form-control-sm" placeholder="Description">
+                </div>
+                <div class="col-md-2">
+                  <input type="number" name="avg_service_minutes" value="{{ svc.avg_service_minutes }}" min="1" max="240" class="form-control form-control-sm" title="Avg service minutes">
+                </div>
+                <div class="col-md-2">
+                  <input type="number" name="max_queue_size" value="{{ svc.max_queue_size }}" min="1" max="2000" class="form-control form-control-sm" title="Max queue size">
+                </div>
+                <div class="col-md-4">
+                  <select name="status" class="form-select form-select-sm">
+                    <option value="active" {% if svc.status == 'active' %}selected{% endif %}>Active</option>
+                    <option value="paused" {% if svc.status == 'paused' %}selected{% endif %}>Paused</option>
+                    <option value="closed" {% if svc.status == 'closed' %}selected{% endif %}>Closed</option>
+                    <option value="inactive" {% if svc.status == 'inactive' %}selected{% endif %}>Inactive</option>
+                  </select>
+                </div>
+                <div class="col-md-4 d-flex align-items-center">
+                  <div class="form-check">
+                    <input class="form-check-input" type="checkbox" name="allow_duplicate_tokens" id="dup-{{ svc.id }}" {% if svc.allow_duplicate_tokens %}checked{% endif %}>
+                    <label class="form-check-label small" for="dup-{{ svc.id }}">Allow Duplicate Tokens</label>
+                  </div>
+                </div>
+              </form>
+            </td>
+            <td><strong>{{ item.waiting_count }}</strong></td>
+            <td>
+              <span class="status-pill {% if svc.status == 'active' %}pill-green{% elif svc.status == 'paused' %}pill-orange{% else %}pill-red{% endif %}">
+                {{ svc.status|title }}
+              </span>
+            </td>
+            <td>
+              <button type="submit" form="svc-form-{{ svc.id }}" class="btn btn-primary btn-sm">Update</button>
+            </td>
+          </tr>
+        {% endfor %}
+      </tbody>
+    </table>
+  </div>
+</div>
+{% endblock %}

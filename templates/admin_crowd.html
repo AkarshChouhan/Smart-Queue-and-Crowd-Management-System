@@ -1,0 +1,115 @@
+{% extends "base.html" %}
+{% block title %}Crowd Monitoring{% endblock %}
+
+{% block content %}
+<h1 class="h4 fw-bold mb-3">Crowd Monitoring &amp; Threshold Configuration</h1>
+
+<div class="alert alert-info small">
+  <strong>Data Source Status:</strong> {{ crowd.sensor_status_label }}.
+  Real camera/hardware sensors are not integrated; crowd levels are calculated automatically from active waiting tokens and authorized manual counts.
+</div>
+
+{% if crowd.alert_message %}
+  <div class="alert alert-danger fw-semibold">{{ crowd.alert_message }}</div>
+{% endif %}
+
+<div class="row g-3 mb-4">
+  <div class="col-lg-6">
+    <div class="sqcms-card h-100 mb-0">
+      <h2 class="h6 fw-bold mb-3">Configure Crowd Level Thresholds</h2>
+      <form method="post" action="{{ url_for('admin_crowd') }}" class="row g-3">
+        <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+        <input type="hidden" name="action" value="thresholds">
+        <div class="col-md-4">
+          <label class="form-label small fw-semibold">Low Max (&le;)</label>
+          <input type="number" name="low_max" value="{{ crowd.settings.low_max }}" min="0" max="500" class="form-control form-control-sm" required>
+        </div>
+        <div class="col-md-4">
+          <label class="form-label small fw-semibold">Moderate Max (&le;)</label>
+          <input type="number" name="moderate_max" value="{{ crowd.settings.moderate_max }}" min="1" max="1000" class="form-control form-control-sm" required>
+        </div>
+        <div class="col-md-4">
+          <label class="form-label small fw-semibold">High Max (&le;)</label>
+          <input type="number" name="high_max" value="{{ crowd.settings.high_max }}" min="2" max="5000" class="form-control form-control-sm" required>
+        </div>
+        <div class="col-12 small text-muted">
+          Counts strictly above <strong>High Max ({{ crowd.settings.high_max }})</strong> trigger <strong>Critical</strong> status and alerts.
+        </div>
+        <div class="col-12">
+          <button type="submit" class="btn btn-navy btn-sm">Save Thresholds</button>
+        </div>
+      </form>
+    </div>
+  </div>
+
+  <div class="col-lg-6">
+    <div class="sqcms-card h-100 mb-0">
+      <h2 class="h6 fw-bold mb-3">Record Manual Crowd Count</h2>
+      <form method="post" action="{{ url_for('admin_crowd') }}" class="row g-3">
+        <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+        <input type="hidden" name="action" value="manual">
+        <div class="col-md-4">
+          <label class="form-label small fw-semibold">Manual Headcount</label>
+          <input type="number" name="manual_count" value="{{ crowd.manual_count }}" min="0" max="5000" class="form-control form-control-sm" required>
+        </div>
+        <div class="col-md-8">
+          <label class="form-label small fw-semibold">Area / Service</label>
+          <select name="service_id" class="form-select form-select-sm">
+            <option value="">Campus Lobby / Overall</option>
+            {% for svc in services %}
+              <option value="{{ svc.id }}">{{ svc.name }}</option>
+            {% endfor %}
+          </select>
+        </div>
+        <div class="col-12">
+          <label class="form-label small fw-semibold">Observation Notes</label>
+          <input type="text" name="notes" class="form-control form-control-sm" placeholder="e.g., Admission counseling rush at main hall">
+        </div>
+        <div class="col-12">
+          <button type="submit" class="btn btn-primary btn-sm">Log Crowd Reading</button>
+        </div>
+      </form>
+    </div>
+  </div>
+</div>
+
+<div class="sqcms-card">
+  <h2 class="h6 fw-bold mb-3">Timestamped Crowd History</h2>
+  <div class="table-responsive">
+    <table class="table table-sm table-hover align-middle mb-0">
+      <thead class="table-light">
+        <tr>
+          <th>Timestamp</th>
+          <th>Level</th>
+          <th>Effective Count</th>
+          <th>Queue Waiting</th>
+          <th>Manual Count</th>
+          <th>Source</th>
+          <th>Service</th>
+          <th>Recorded By</th>
+          <th>Notes</th>
+        </tr>
+      </thead>
+      <tbody>
+        {% for row in history %}
+          <tr>
+            <td class="small text-muted">{{ row.recorded_at }}</td>
+            <td>
+              <span class="status-pill {% if row.crowd_level == 'Low' %}pill-green{% elif row.crowd_level == 'Moderate' %}pill-blue{% elif row.crowd_level == 'High' %}pill-orange{% else %}pill-red{% endif %}">
+                {{ row.crowd_level }}
+              </span>
+            </td>
+            <td class="fw-bold">{{ row.effective_count }}</td>
+            <td>{{ row.queue_waiting_count }}</td>
+            <td>{{ row.manual_crowd_count }}</td>
+            <td class="small">{{ row.source }}</td>
+            <td class="small">{{ row.service_name or 'Overall' }}</td>
+            <td class="small">{{ row.recorded_by_name or 'System' }}</td>
+            <td class="small text-muted">{{ row.notes }}</td>
+          </tr>
+        {% endfor %}
+      </tbody>
+    </table>
+  </div>
+</div>
+{% endblock %}

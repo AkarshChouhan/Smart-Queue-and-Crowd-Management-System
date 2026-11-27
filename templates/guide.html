@@ -1,0 +1,54 @@
+{% extends "base.html" %}
+{% block title %}User &amp; Operator Guide{% endblock %}
+
+{% block content %}
+<div class="container py-2">
+  <div class="sqcms-card">
+    <h1 class="h4 fw-bold mb-2">SQCMS User, Operator &amp; Administrator Guide</h1>
+    <p class="text-muted mb-0">
+      Quick reference manual for using the Smart Queue and Crowd Management System at {{ app_meta.institution }}.
+    </p>
+  </div>
+
+  <div class="row g-3">
+    <div class="col-md-4">
+      <div class="sqcms-card h-100">
+        <h2 class="h5 fw-bold text-primary">1. Visitor Guide</h2>
+        <ul class="small ps-3 mb-0">
+          <li class="mb-2">Register a new Visitor account or sign in with the demo Visitor credentials.</li>
+          <li class="mb-2">Review available services, their status (Active, Paused, Closed), and approximate wait times.</li>
+          <li class="mb-2">Click <strong>Generate Token</strong> to receive a unique digital token (e.g., <code>ADM-004</code>).</li>
+          <li class="mb-2">Duplicate active tokens for the same service are prevented automatically unless enabled by Admin.</li>
+          <li class="mb-2">Track your live queue position, current serving token, and notifications. Estimated times are approximate, not guaranteed.</li>
+        </ul>
+      </div>
+    </div>
+
+    <div class="col-md-4">
+      <div class="sqcms-card h-100">
+        <h2 class="h5 fw-bold text-primary">2. Staff / Operator Guide</h2>
+        <ul class="small ps-3 mb-0">
+          <li class="mb-2">Sign in as Staff to view your assigned counters and waiting tokens.</li>
+          <li class="mb-2">Click <strong>Call Next Token</strong> to atomically claim the oldest waiting token. Two counters can never call the same token.</li>
+          <li class="mb-2">Use <strong>Start Serving</strong>, <strong>Mark Completed</strong>, <strong>Skip</strong>, <strong>Recall</strong>, or <strong>Cancel</strong> as visitors arrive.</li>
+          <li class="mb-2">Use <strong>Pause Queue</strong> / <strong>Resume Queue</strong> to temporarily halt or reopen token generation.</li>
+          <li class="mb-2">Record manual physical crowd headcounts whenever lobby density changes.</li>
+        </ul>
+      </div>
+    </div>
+
+    <div class="col-md-4">
+      <div class="sqcms-card h-100">
+        <h2 class="h5 fw-bold text-primary">3. Administrator &amp; Crowd Guide</h2>
+        <ul class="small ps-3 mb-0">
+          <li class="mb-2">Configure services (code, average service duration, max queue size, duplicate rules, status).</li>
+          <li class="mb-2">Create service counters and assign Staff operators.</li>
+          <li class="mb-2">Manage user accounts, roles, and active status.</li>
+          <li class="mb-2">Configure crowd thresholds (Low, Moderate, High, Critical). Note: Hardware sensors are optional and currently not connected; the system uses queue counts + manual entry.</li>
+          <li class="mb-2">View analytical reports, export CSV summaries, and inspect audit logs.</li>
+        </ul>
+      </div>
+    </div>
+  </div>
+</div>
+{% endblock %}

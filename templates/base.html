@@ -1,0 +1,115 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>{% block title %}{{ app_meta.project_name }}{% endblock %} | {{ app_meta.short_name }}</title>
+  <link href="https://cdn.jsdelivr.net/npm/bootstrap@5.3.3/dist/css/bootstrap.min.css" rel="stylesheet" crossorigin="anonymous">
+  <link rel="stylesheet" href="{{ url_for('static', filename='css/style.css') }}">
+</head>
+<body>
+  <nav class="navbar navbar-expand-lg sqcms-navbar">
+    <div class="container-fluid">
+      <a class="navbar-brand d-flex align-items-center gap-2" href="{{ url_for('index') }}">
+        <span>{{ app_meta.project_name }}</span>
+        <span class="badge bg-primary">{{ app_meta.short_name }}</span>
+      </a>
+      <button class="navbar-toggler bg-light" type="button" data-bs-toggle="collapse" data-bs-target="#topNav" aria-label="Toggle navigation">
+        <span class="navbar-toggler-icon"></span>
+      </button>
+      <div class="collapse navbar-collapse" id="topNav">
+        <ul class="navbar-nav ms-auto align-items-lg-center gap-lg-2">
+          <li class="nav-item">
+            <a class="nav-link {% if request.endpoint == 'public_display' %}active{% endif %}" href="{{ url_for('public_display') }}">Live Display</a>
+          </li>
+          <li class="nav-item">
+            <a class="nav-link {% if request.endpoint == 'user_guide' %}active{% endif %}" href="{{ url_for('user_guide') }}">User Guide</a>
+          </li>
+          {% if current_user %}
+            <li class="nav-item">
+              <span class="nav-link text-white-50">
+                {{ current_user.full_name }}
+                <span class="badge bg-info text-dark text-uppercase ms-1">{{ current_user.role }}</span>
+              </span>
+            </li>
+            <li class="nav-item">
+              <form method="post" action="{{ url_for('logout') }}" class="d-inline">
+                <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+                <button type="submit" class="btn btn-outline-light btn-sm">Logout</button>
+              </form>
+            </li>
+          {% else %}
+            <li class="nav-item">
+              <a class="nav-link {% if request.endpoint == 'login' %}active{% endif %}" href="{{ url_for('login') }}">Login</a>
+            </li>
+            <li class="nav-item">
+              <a class="btn btn-light btn-sm fw-semibold" href="{{ url_for('register') }}">Register</a>
+            </li>
+          {% endif %}
+        </ul>
+      </div>
+    </div>
+  </nav>
+
+  <div class="sqcms-shell">
+    {% if current_user %}
+      <aside class="sqcms-sidebar">
+        <div class="sidebar-heading">{{ current_user.role|title }} Navigation</div>
+        <nav class="nav flex-column">
+          {% if current_user.role == 'visitor' %}
+            <a class="nav-link {% if request.endpoint == 'visitor_dashboard' %}active{% endif %}" href="{{ url_for('visitor_dashboard') }}">
+              Visitor Dashboard
+              {% if unread_notifications_count > 0 %}
+                <span class="badge bg-warning text-dark ms-auto">{{ unread_notifications_count }}</span>
+              {% endif %}
+            </a>
+            <a class="nav-link" href="{{ url_for('public_display') }}">Public Queue Display</a>
+            <a class="nav-link" href="{{ url_for('user_guide') }}">Visitor Guide</a>
+          {% elif current_user.role == 'staff' %}
+            <a class="nav-link {% if request.endpoint == 'staff_dashboard' %}active{% endif %}" href="{{ url_for('staff_dashboard') }}">Staff Counter Console</a>
+            <a class="nav-link" href="{{ url_for('public_display') }}">Public Queue Display</a>
+            <a class="nav-link" href="{{ url_for('user_guide') }}">Operator Guide</a>
+          {% elif current_user.role == 'admin' %}
+            <a class="nav-link {% if request.endpoint == 'admin_dashboard' %}active{% endif %}" href="{{ url_for('admin_dashboard') }}">Admin Overview</a>
+            <a class="nav-link {% if request.endpoint == 'admin_services' %}active{% endif %}" href="{{ url_for('admin_services') }}">Manage Services</a>
+            <a class="nav-link {% if request.endpoint == 'admin_counters' %}active{% endif %}" href="{{ url_for('admin_counters') }}">Counters &amp; Staff</a>
+            <a class="nav-link {% if request.endpoint == 'admin_users' %}active{% endif %}" href="{{ url_for('admin_users') }}">Manage Users</a>
+            <a class="nav-link {% if request.endpoint == 'admin_crowd' %}active{% endif %}" href="{{ url_for('admin_crowd') }}">Crowd Monitoring</a>
+            <a class="nav-link {% if request.endpoint == 'admin_reports' %}active{% endif %}" href="{{ url_for('admin_reports') }}">Reports &amp; Export</a>
+            <a class="nav-link {% if request.endpoint == 'admin_logs' %}active{% endif %}" href="{{ url_for('admin_logs') }}">Audit &amp; Queue Logs</a>
+          {% endif %}
+        </nav>
+      </aside>
+    {% endif %}
+
+    <main class="sqcms-main">
+      {% with messages = get_flashed_messages(with_categories=true) %}
+        {% if messages %}
+          {% for category, message in messages %}
+            <div class="alert alert-{{ category if category in ['success','warning','danger','info'] else 'info' }} alert-dismissible fade show" role="alert">
+              {{ message }}
+              <button type="button" class="btn-close" data-bs-dismiss="alert" aria-label="Close"></button>
+            </div>
+          {% endfor %}
+        {% endif %}
+      {% endwith %}
+
+      {% block content %}{% endblock %}
+    </main>
+  </div>
+
+  <footer class="sqcms-footer">
+    <div class="container-fluid d-flex flex-column flex-md-row justify-content-between align-items-center gap-2">
+      <div>
+        <strong>{{ app_meta.project_name }} ({{ app_meta.short_name }})</strong> &mdash; {{ app_meta.institution }}
+      </div>
+      <div>
+        Developed by: <strong>{{ app_meta.team_members | join(' & ') }}</strong>
+      </div>
+    </div>
+  </footer>
+
+  <script src="https://cdn.jsdelivr.net/npm/bootstrap@5.3.3/dist/js/bootstrap.bundle.min.js" crossorigin="anonymous"></script>
+  <script src="{{ url_for('static', filename='js/app.js') }}"></script>
+</body>
+</html>
